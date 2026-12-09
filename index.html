@@ -1,0 +1,2057 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>AUTOLIV — Delivery Challan & GST ERP</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <script src="cloud-db.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --line: #dbe4f0;
+      --primary: #2563eb;
+      --primary-light: #eff6ff;
+      --primary-hover: #1d4ed8;
+      --sky: #0ea5e9;
+      --ok: #16a34a;
+      --ok-bg: #f0fdf4;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
+      --err: #dc2626;
+      --err-bg: #fef2f2;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      font-size: 13.5px;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.65; }
+    }
+
+    .anim-view { animation: fadeUp 0.32s var(--ease) both; }
+
+    /* Light airy login screen */
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 45%, #eef2ff 100%);
+    }
+    .login-card {
+      width: 100%;
+      max-width: 430px;
+      background: var(--surface);
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 30px;
+      box-shadow: 0 20px 45px rgba(37, 99, 235, 0.09);
+      animation: fadeUp 0.4s var(--ease) both;
+    }
+    .brand-row { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .brand-badge {
+      width: 46px; height: 46px; border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff; font-weight: 800; font-size: 18px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(37, 99, 235, 0.25);
+    }
+    .brand-title { margin: 0; font-size: 20px; font-weight: 800; color: #0f172a; }
+    .brand-sub { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+    .field { margin-bottom: 13px; }
+    .field label {
+      display: block; font-size: 11.5px; font-weight: 700;
+      color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 11px;
+      border: 1px solid var(--line); border-radius: 8px;
+      font-size: 13.5px; color: var(--ink); background: #fff;
+      transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+    }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .field input[readonly] { background: var(--surface-soft); color: #475569; font-weight: 600; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid transparent;
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: transform 0.15s var(--ease), background-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+      user-select: none;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.22); }
+    .btn-success { background: var(--ok); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #15803d; }
+    .btn-outline { background: #fff; color: var(--ink); border-color: var(--line); }
+    .btn-outline:hover:not(:disabled) { background: var(--surface-soft); border-color: #94a3b8; }
+    .btn-soft { background: var(--primary-light); color: var(--primary); border-color: #bfdbfe; }
+    .btn-soft:hover:not(:disabled) { background: #dbeafe; }
+    .btn-danger { background: var(--err); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-full { width: 100%; padding: 10px 14px; }
+
+    .link-btn {
+      background: none; border: none; color: var(--primary); font-weight: 600;
+      font-size: 12.5px; cursor: pointer; padding: 0; text-decoration: underline;
+    }
+
+    /* App Shell */
+    .app-shell { display: none; max-width: 1340px; margin: 0 auto; padding: 14px 16px 32px; }
+
+    .topbar {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 11px 16px; box-shadow: var(--shadow);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .topbar-left { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface-soft); border: 1px solid var(--line); color: var(--ink);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); animation: pulseDot 2s infinite; }
+    .pill-ok { background: var(--ok-bg); border-color: #bbf7d0; color: var(--ok); }
+    .pill-ok .dot { background: var(--ok); }
+    .pill-err { background: var(--err-bg); border-color: #fecaca; color: var(--err); }
+    .pill-err .dot { background: var(--err); animation: none; }
+
+    /* 3 Main Menus Navigation */
+    .nav-bar {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 7px 10px; box-shadow: var(--shadow);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px;
+    }
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .nav-tab {
+      padding: 9px 18px; border-radius: 9px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+      transition: all 0.2s var(--ease);
+    }
+    .nav-tab:hover { background: var(--surface-soft); color: var(--ink); }
+    .nav-tab.active {
+      background: var(--primary-light); color: var(--primary);
+      border-color: #bfdbfe; box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08);
+    }
+    .nav-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+
+    .alert {
+      padding: 10px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
+      margin-bottom: 12px; display: none; animation: fadeUp 0.25s var(--ease) both;
+    }
+    .alert-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #bbf7d0; }
+    .alert-warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fde68a; }
+    .alert-err { background: var(--err-bg); color: var(--err); border: 1px solid #fecaca; }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow);
+      margin-bottom: 14px;
+    }
+    .panel-title {
+      margin: 0 0 14px; font-size: 16px; font-weight: 800; color: #0f172a;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+
+    /* Dashboard Cards & Charts */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow);
+      border-top: 3px solid var(--primary); transition: transform 0.2s var(--ease);
+    }
+    .kpi-card:hover { transform: translateY(-2px); }
+    .kpi-card.sky { border-top-color: var(--sky); }
+    .kpi-card.green { border-top-color: var(--ok); }
+    .kpi-card.amber { border-top-color: var(--warn); }
+    .kpi-label { font-size: 11.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .kpi-val { font-size: 22px; font-weight: 800; color: #0f172a; margin-top: 4px; }
+    .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .charts-grid {
+      display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; margin-bottom: 14px;
+    }
+    @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+    .chart-box { position: relative; height: 270px; width: 100%; }
+
+    .insights-box {
+      background: linear-gradient(135deg, #f0f9ff 0%, #eff6ff 100%);
+      border: 1px solid #bae6fd; border-radius: 10px; padding: 14px 16px;
+    }
+    .insights-box h4 { margin: 0 0 8px; color: #0369a1; font-size: 14px; }
+    .insights-list { margin: 0; padding-left: 18px; color: #1e293b; font-size: 13px; }
+    .insights-list li { margin-bottom: 5px; }
+
+    /* Sample-Matching DC Sheet Layout (Both Screen Form & Printable) */
+    .dc-sheet-frame {
+      background: #fff;
+      border: 2px solid #1e293b;
+      padding: 0;
+      color: #000;
+      overflow-x: auto;
+    }
+    .dc-sheet-inner { min-width: 960px; }
+
+    .dc-top-banner {
+      display: grid;
+      grid-template-columns: 220px 1fr 140px;
+      align-items: center;
+      border-bottom: 1.5px solid #1e293b;
+      padding: 10px 14px;
+      background: #fafcff;
+    }
+    .dc-brand-wordmark {
+      font-size: 30px; font-weight: 900; color: #003366; letter-spacing: 0.5px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .dc-brand-wordmark img { max-height: 48px; max-width: 190px; object-fit: contain; }
+    .dc-center-head { text-align: center; }
+    .dc-center-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+    .dc-center-head .co-name { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .dc-center-head .co-addr { font-size: 10.5px; color: #334155; margin-top: 2px; }
+    .dc-cwc-badge {
+      text-align: right; font-size: 28px; font-weight: 900; color: #003366; letter-spacing: 1px;
+    }
+
+    .dc-parties-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      border-bottom: 1.5px solid #1e293b;
+    }
+    .dc-party-col {
+      padding: 8px 10px;
+      border-right: 1.5px solid #1e293b;
+      font-size: 11.5px;
+    }
+    .dc-party-col:last-child { border-right: none; }
+    .dc-col-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 5px; font-weight: 800; color: #0f172a; font-size: 12px;
+    }
+    .dc-addr-edit {
+      width: 100%; border: 1px dashed #94a3b8; border-radius: 6px;
+      padding: 6px 8px; font-family: inherit; font-size: 11.5px; line-height: 1.42;
+      background: #f8fafc; color: #0f172a; resize: vertical;
+    }
+    .dc-addr-edit:focus { outline: none; border-color: var(--primary); background: #fff; }
+
+    .dc-meta-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .dc-meta-table td { padding: 3px 4px; vertical-align: middle; border: none; }
+    .dc-meta-table td:first-child { font-weight: 700; width: 44%; white-space: nowrap; }
+    .dc-meta-table input, .dc-meta-table select {
+      width: 100%; padding: 3px 6px; border: 1px solid #cbd5e1; border-radius: 4px;
+      font-size: 11.5px; background: #fff;
+    }
+
+    .dc-copy-strip {
+      text-align: center; font-weight: 800; font-size: 12px; letter-spacing: 1px;
+      padding: 5px; border-bottom: 1.5px solid #1e293b; background: #f1f5f9;
+      text-transform: uppercase;
+    }
+
+    /* Sample-matching Item Table with Grouped CGST / SGST / IGST (RATE | Amount) */
+    .dc-items-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    .dc-items-table th, .dc-items-table td {
+      border: 1px solid #1e293b;
+      padding: 5px 6px;
+      text-align: center;
+    }
+    .dc-items-table th {
+      background: #f1f5f9; font-weight: 800; color: #0f172a; font-size: 11px;
+    }
+    .dc-items-table td.num, .dc-items-table input.num { text-align: right; }
+    .dc-items-table td.left { text-align: left; }
+    .dc-items-table input, .dc-items-table select {
+      width: 100%; padding: 4px 5px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11.5px;
+    }
+
+    .dc-bottom-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      border-top: 1.5px solid #1e293b;
+    }
+    .dc-sign-box {
+      padding: 10px 14px;
+      border-right: 1.5px solid #1e293b;
+      display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 125px; font-size: 12px;
+    }
+    .dc-totals-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .dc-totals-table td {
+      border-bottom: 1px solid #1e293b;
+      padding: 6px 10px;
+    }
+    .dc-totals-table tr:last-child td { border-bottom: none; }
+    .dc-totals-table td:first-child { font-weight: 700; border-right: 1px solid #1e293b; width: 55%; }
+    .dc-totals-table td:last-child { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .dc-grand-row td { background: #eff6ff; font-size: 13.5px; color: #0f172a; }
+
+    /* Records Table & SQL Console */
+    .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+    .std-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 820px; }
+    .std-table th, .std-table td { border-bottom: 1px solid #e2e8f0; padding: 8px 10px; text-align: left; }
+    .std-table th { background: #f8fafc; font-weight: 700; color: #334155; white-space: nowrap; }
+    .std-table td.num, .std-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .std-table tr:hover td { background: #f8fafc; }
+
+    .sql-box {
+      background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-top: 14px;
+    }
+    .sql-editor {
+      width: 100%; font-family: "Consolas", "Courier New", monospace; font-size: 12.5px;
+      padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: #0f172a;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
+      backdrop-filter: blur(2px);
+    }
+    .modal-card {
+      background: #fff; border-radius: 14px; width: 100%; max-width: 860px; max-height: 88vh;
+      overflow: auto; padding: 20px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+      animation: fadeUp 0.25s var(--ease) both;
+    }
+
+    .badge-role {
+      padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: #e0f2fe; color: #0369a1; text-transform: uppercase;
+    }
+
+    @media print {
+      body { background: #fff; }
+      .no-print, .login-wrap, .topbar, .nav-bar, .alert { display: none !important; }
+      .app-shell { display: block !important; max-width: 100%; padding: 0; }
+      #printArea { display: block !important; border: none; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-row">
+        <div class="brand-badge">AL</div>
+        <div>
+          <h1 class="brand-title">AUTOLIV ERP</h1>
+          <p class="brand-sub">Delivery Challan &amp; GST Invoice Management</p>
+        </div>
+      </div>
+
+      <div id="loginAlert" class="alert alert-err"></div>
+
+      <!-- Sign In Form -->
+      <form id="loginForm">
+        <div class="field">
+          <label for="loginUser">User ID</label>
+          <input id="loginUser" type="text" autocomplete="username" placeholder="Enter User ID (e.g. Autoliv)" required />
+        </div>
+        <div class="field">
+          <label for="loginPass">Password</label>
+          <input id="loginPass" type="password" autocomplete="current-password" placeholder="Enter Password" required />
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <span style="font-size:12px;color:var(--muted);">Connected to Google Sheets DB</span>
+          <button type="button" id="btnShowForgot" class="link-btn">Forgot Password / User ID?</button>
+        </div>
+        <button type="submit" id="btnLoginSubmit" class="btn btn-primary btn-full">Sign In</button>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <form id="forgotForm" style="display:none;">
+        <p style="font-size:12.5px;color:var(--muted);margin-top:0;">
+          Enter your <strong>User ID</strong> or registered <strong>Email</strong>. A temporary password and your User ID will be emailed to you immediately.
+        </p>
+        <div class="field">
+          <label for="forgotIdentifier">User ID or Recovery Email</label>
+          <input id="forgotIdentifier" type="text" placeholder="e.g. Autoliv or name@autoliv.com" required />
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="btnBackLogin" class="btn btn-outline" style="flex:1;">Back to Login</button>
+          <button type="submit" id="btnForgotSubmit" class="btn btn-primary" style="flex:1.4;">Send Credentials</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="appShell" class="app-shell">
+    <!-- Top Header -->
+    <div class="topbar no-print">
+      <div class="topbar-left">
+        <div class="brand-badge" style="width:36px;height:36px;font-size:15px;">AL</div>
+        <div>
+          <strong style="font-size:15px;">AUTOLIV ERP</strong>
+          <div style="font-size:11px;color:var(--muted);">Cloud Delivery Challan System</div>
+        </div>
+        <span id="cloudPill" class="pill pill-err">
+          <span class="dot"></span>
+          <span id="cloudStatusText">Google Sheet: Connecting…</span>
+        </span>
+        <span class="pill">Clock: <strong id="liveClock">--</strong></span>
+      </div>
+      <div class="topbar-left">
+        <span class="pill">User: <strong id="activeUserLabel">Autoliv</strong> <span id="activeRoleBadge" class="badge-role">ADMIN</span></span>
+        <button id="btnSyncNow" type="button" class="btn btn-soft btn-sm">Sync Now</button>
+        <button id="btnLogout" type="button" class="btn btn-outline btn-sm">Logout</button>
+      </div>
+    </div>
+
+    <!-- 3 MAIN MENUS + QUICK TOOLS -->
+    <div class="nav-bar no-print">
+      <div class="nav-tabs">
+        <button type="button" class="nav-tab active" data-tab="dashboard">1. Dashboard</button>
+        <button type="button" class="nav-tab" data-tab="create">2. DC Creation</button>
+        <button type="button" class="nav-tab" data-tab="records">3. Records &amp; SQL</button>
+      </div>
+      <div class="nav-actions">
+        <button id="btnParts" type="button" class="btn btn-outline btn-sm">Part Master</button>
+        <button id="btnCustomers" type="button" class="btn btn-outline btn-sm">Saved Customers</button>
+        <button id="btnSettings" type="button" class="btn btn-outline btn-sm">Logo, Defaults &amp; Users</button>
+      </div>
+    </div>
+
+    <div id="globalAlert" class="alert no-print"></div>
+
+    <!-- MENU 1: DASHBOARD -->
+    <section id="view-dashboard" class="anim-view no-print">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Saved DCs</div>
+          <div id="kpiDcCount" class="kpi-val">0</div>
+          <div class="kpi-sub">Synced with Google Sheets</div>
+        </div>
+        <div class="kpi-card sky">
+          <div class="kpi-label">Total Dispatched Qty</div>
+          <div id="kpiTotalQty" class="kpi-val">0</div>
+          <div class="kpi-sub">Across all line items</div>
+        </div>
+        <div class="kpi-card green">
+          <div class="kpi-label">Total Taxable Value</div>
+          <div id="kpiTaxable" class="kpi-val">₹0.00</div>
+          <div class="kpi-sub">Before GST</div>
+        </div>
+        <div class="kpi-card amber">
+          <div class="kpi-label">Grand Total (Incl. GST)</div>
+          <div id="kpiGrandTotal" class="kpi-val">₹0.00</div>
+          <div class="kpi-sub">CGST + SGST + IGST included</div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="panel" style="margin-bottom:0;">
+          <div class="panel-title">
+            <span>Monthly / Recent Dispatch Value Trend (₹)</span>
+            <span style="font-size:12px;color:var(--muted);font-weight:500;">Bar &amp; Trend Overview</span>
+          </div>
+          <div class="chart-box"><canvas id="barChartCanvas"></canvas></div>
+        </div>
+        <div class="panel" style="margin-bottom:0;">
+          <div class="panel-title">
+            <span>Dispatch Share by Customer / Terms</span>
+            <span style="font-size:12px;color:var(--muted);font-weight:500;">Pie Distribution</span>
+          </div>
+          <div class="chart-box"><canvas id="pieChartCanvas"></canvas></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:14px;">
+        <div class="insights-box">
+          <h4>Live Visual Data Summary &amp; Insights</h4>
+          <ul id="dashboardInsightsList" class="insights-list">
+            <li>Waiting for records from Google Sheets…</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- MENU 2: DC CREATION (Exact Sample Layout + Editable Addresses) -->
+    <section id="view-create" class="anim-view" style="display:none;">
+      <div class="panel no-print" style="padding:12px 16px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button id="btnNewDc" type="button" class="btn btn-outline btn-sm">+ New Blank DC</button>
+            <button id="btnAddItem" type="button" class="btn btn-soft btn-sm">+ Add Item Row</button>
+            <select id="copyTypeSelect" style="padding:5px 9px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;font-weight:600;">
+              <option value="ORIGINAL COPY">ORIGINAL COPY</option>
+              <option value="DUPLICATE COPY">DUPLICATE COPY</option>
+              <option value="TRIPLICATE COPY">TRIPLICATE COPY</option>
+            </select>
+            <select id="gstMode" style="padding:5px 9px;border:1px solid var(--line);border-radius:7px;font-size:12.5px;font-weight:600;">
+              <option value="INTRA">Intra-State (CGST + SGST)</option>
+              <option value="INTER">Inter-State (IGST)</option>
+              <option value="EXEMPT">0% Exempt / Non-GST</option>
+            </select>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <button id="btnSaveDc" type="button" class="btn btn-success">Save DC to Sheet</button>
+            <button id="btnPrintPortrait" type="button" class="btn btn-primary btn-sm">Print A4 Portrait</button>
+            <button id="btnPrintLandscape" type="button" class="btn btn-outline btn-sm">Print A4 Landscape</button>
+          </div>
+        </div>
+
+        <div id="editBanner" class="alert alert-warn" style="margin-top:10px;margin-bottom:0;display:none;align-items:center;justify-content:space-between;">
+          <span id="editBannerText">Editing DC</span>
+          <button id="btnCancelEdit" type="button" class="btn btn-outline btn-sm">Cancel Edit</button>
+        </div>
+      </div>
+
+      <!-- SAMPLE-MATCHING DC SHEET -->
+      <div class="dc-sheet-frame no-print">
+        <div class="dc-sheet-inner">
+          <!-- Top Banner: Autoliv | DELIVERY CHALLAN | CWC -->
+          <div class="dc-top-banner">
+            <div class="dc-brand-wordmark" id="formLogoWrap">
+              <img id="formLogo" style="display:none;" alt="Logo" />
+              <span id="formWordmarkText">Autoliv</span>
+            </div>
+            <div class="dc-center-head">
+              <h2>DELIVERY CHALLAN</h2>
+              <div class="co-name" id="headerCoName">Autoliv India Pvt. Ltd.</div>
+              <div class="co-addr" id="headerCoSub">PLOT NO 31, 32-P, 33 P, Hi-Tech Defence and Aerospace Park, KIADB Industrial Area, Yelahanka Bengaluru 562149</div>
+            </div>
+            <div class="dc-cwc-badge" id="headerRightBadge">CWC</div>
+          </div>
+
+          <!-- 3-Column Header: FROM | TO (Editable, not locked!) | DC Metadata -->
+          <div class="dc-parties-grid">
+            <div class="dc-party-col">
+              <div class="dc-col-bar">
+                <span>FROM:- (Editable)</span>
+                <button type="button" id="btnResetFrom" class="link-btn" style="font-size:11px;">Default</button>
+              </div>
+              <textarea id="dcFromAddr" class="dc-addr-edit" rows="9"></textarea>
+            </div>
+
+            <div class="dc-party-col">
+              <div class="dc-col-bar">
+                <span>TO:- (Editable / Customer)</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <select id="savedCustomerSelect" style="padding:2px 5px;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;max-width:135px;">
+                    <option value="">-- Select Saved --</option>
+                  </select>
+                  <button type="button" id="btnSaveThisCustomer" class="link-btn" style="font-size:11px;">+ Save</button>
+                </div>
+              </div>
+              <textarea id="dcToAddr" class="dc-addr-edit" rows="9"></textarea>
+            </div>
+
+            <div class="dc-party-col">
+              <table class="dc-meta-table">
+                <tr>
+                  <td>DC Number :</td>
+                  <td>
+                    <div style="display:flex;gap:4px;">
+                      <input id="dcNumber" type="text" style="font-weight:800;" />
+                      <button type="button" id="btnAutoDc" class="btn btn-outline btn-sm" style="padding:2px 6px;">Auto</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Date :</td>
+                  <td><input id="dcDate" type="text" readonly /></td>
+                </tr>
+                <tr>
+                  <td>GSTIN :</td>
+                  <td><input id="dcGstin" type="text" value="29AADCA6222E1ZZ" /></td>
+                </tr>
+                <tr>
+                  <td>PAN :</td>
+                  <td><input id="dcPan" type="text" value="AADCA6222E" /></td>
+                </tr>
+                <tr>
+                  <td>CIN :</td>
+                  <td><input id="dcCin" type="text" value="U34300KA2000PTC056723" /></td>
+                </tr>
+                <tr>
+                  <td>Payment Terms :</td>
+                  <td>
+                    <select id="paymentTerms">
+                      <option value="Returnable">Returnable</option>
+                      <option value="Non-Returnable">Non-Returnable</option>
+                    </select>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Mode of Transport :</td>
+                  <td><input id="transportMode" type="text" placeholder="By Road / Courier" /></td>
+                </tr>
+                <tr>
+                  <td>No of packages :</td>
+                  <td><input id="numPackages" type="text" placeholder="e.g. 1 Box" /></td>
+                </tr>
+                <tr>
+                  <td>Transporter Name :</td>
+                  <td><input id="transporter" type="text" placeholder="Transporter" /></td>
+                </tr>
+                <tr>
+                  <td>Shipper / Vehicle No :</td>
+                  <td><input id="vehicleNo" type="text" placeholder="KA-50-AB-1234" /></td>
+                </tr>
+              </table>
+            </div>
+          </div>
+
+          <!-- Center Copy Strip -->
+          <div class="dc-copy-strip" id="copyStripLabel">ORIGINAL COPY</div>
+
+          <!-- Line Items Table Matching Sample Columns -->
+          <table class="dc-items-table">
+            <thead>
+              <tr>
+                <th rowspan="2" style="width:45px;">SL NO</th>
+                <th rowspan="2" style="min-width:210px;">PART NO / DESCRIPTION</th>
+                <th rowspan="2" style="width:80px;">Quantity</th>
+                <th rowspan="2" style="width:75px;">UOM</th>
+                <th rowspan="2" style="width:95px;">PRICE (₹)</th>
+                <th rowspan="2" style="width:105px;">AMOUNT (₹)</th>
+                <th colspan="2">CGST</th>
+                <th colspan="2">SGST / UTGST</th>
+                <th colspan="2">IGST</th>
+                <th rowspan="2" style="width:55px;">Del</th>
+              </tr>
+              <tr>
+                <th style="width:62px;">RATE %</th>
+                <th style="width:85px;">Amount</th>
+                <th style="width:62px;">RATE %</th>
+                <th style="width:85px;">Amount</th>
+                <th style="width:62px;">RATE %</th>
+                <th style="width:85px;">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="itemsBody"></tbody>
+            <tfoot>
+              <tr style="background:#f8fafc;font-weight:800;">
+                <td colspan="2" style="text-align:right;">TOTAL</td>
+                <td id="footTotalQty" class="num">0</td>
+                <td></td>
+                <td></td>
+                <td id="footTotalTaxable" class="num">0.00</td>
+                <td></td>
+                <td id="footTotalCgst" class="num">0.00</td>
+                <td></td>
+                <td id="footTotalSgst" class="num">0.00</td>
+                <td></td>
+                <td id="footTotalIgst" class="num">0.00</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+
+          <!-- Bottom Signature & Right-Aligned Totals Table -->
+          <div class="dc-bottom-grid">
+            <div class="dc-sign-box">
+              <div>
+                <strong>Remarks / Notes:</strong>
+                <input id="dcRemarks" type="text" placeholder="Optional remarks..." style="width:100%;margin-top:4px;padding:4px 7px;border:1px solid #cbd5e1;border-radius:4px;" />
+              </div>
+              <div style="text-align:right;margin-top:24px;">
+                <div style="font-weight:700;" id="signCompanyLabel">For Autoliv India Pvt. Ltd.</div>
+                <div style="margin-top:26px;font-weight:700;color:#334155;">Authorized Signatory</div>
+              </div>
+            </div>
+
+            <div>
+              <table class="dc-totals-table">
+                <tr>
+                  <td>Total Amount :</td>
+                  <td id="sumTaxable">₹0.00</td>
+                </tr>
+                <tr>
+                  <td>CGST :</td>
+                  <td id="sumCgst">₹0.00</td>
+                </tr>
+                <tr>
+                  <td>SGST :</td>
+                  <td id="sumSgst">₹0.00</td>
+                </tr>
+                <tr>
+                  <td>IGST :</td>
+                  <td id="sumIgst">₹0.00</td>
+                </tr>
+                <tr class="dc-grand-row">
+                  <td>Grand Total :</td>
+                  <td id="sumGrand">₹0.00</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRINT PREVIEW AREA -->
+    <div id="printArea" class="panel" style="display:none;">
+      <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+        <strong>Print Preview (Exact Physical Format with Blank Lines)</strong>
+        <div style="display:flex;gap:8px;">
+          <button id="btnTriggerPrint" type="button" class="btn btn-success btn-sm">Print / Download HTML</button>
+          <button id="btnClosePrint" type="button" class="btn btn-outline btn-sm">Close Preview</button>
+        </div>
+      </div>
+      <div id="printContent"></div>
+    </div>
+
+    <!-- MENU 3: RECORDS & SQL CONSOLE -->
+    <section id="view-records" class="anim-view no-print" style="display:none;">
+      <div class="panel">
+        <div class="panel-title">
+          <span>Saved Delivery Challan Records (<span id="lblSavedCount">0</span>)</span>
+          <div style="display:flex;flex-wrap:wrap;gap:7px;">
+            <button id="btnExportExcel" type="button" class="btn btn-soft btn-sm">Export Excel (.xlsx)</button>
+            <button id="btnExportCsv" type="button" class="btn btn-outline btn-sm">Export CSV</button>
+            <label class="btn btn-outline btn-sm" style="margin:0;">
+              Import CSV
+              <input id="csvImportInput" type="file" accept=".csv,text/csv" style="display:none;" />
+            </label>
+            <button id="btnClearAll" type="button" class="btn btn-danger btn-sm">Backup &amp; Clear All</button>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;margin-bottom:12px;">
+          <input id="recSearchInput" type="text" placeholder="Filter by DC Number, Customer, Part No, Vehicle..." style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;" />
+          <select id="recFilterTerms" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;">
+            <option value="">All Dispatch Terms</option>
+            <option value="Returnable">Returnable</option>
+            <option value="Non-Returnable">Non-Returnable</option>
+          </select>
+          <select id="recSortBy" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;">
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="amount_desc">Highest Amount</option>
+            <option value="dc_asc">DC Number (A-Z)</option>
+          </select>
+          <button id="btnResetFilters" type="button" class="btn btn-outline btn-sm">Reset</button>
+        </div>
+
+        <div class="table-wrap" style="max-height:430px;overflow:auto;">
+          <table class="std-table">
+            <thead>
+              <tr>
+                <th>DC Number</th>
+                <th>Date</th>
+                <th>To / Customer</th>
+                <th>Part No(s)</th>
+                <th class="num">Qty</th>
+                <th class="num">Taxable (₹)</th>
+                <th class="num">Total GST (₹)</th>
+                <th class="num">Grand Total (₹)</th>
+                <th>Terms</th>
+                <th style="min-width:190px;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTableBody"></tbody>
+          </table>
+        </div>
+
+        <!-- SQL Query Console -->
+        <div class="sql-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <strong style="color:#0f172a;">SQL Query Console (Run SQLite-style SELECT queries on DC Records)</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm sql-preset" data-sql="SELECT dcNumber, dcDate, customerName, partNumber, qty, grandTotal FROM dcs ORDER BY grandTotal DESC LIMIT 20">Top 20 by Amount</button>
+              <button type="button" class="btn btn-outline btn-sm sql-preset" data-sql="SELECT paymentTerms, COUNT(*) AS dc_count, SUM(qty) AS total_qty, SUM(grandTotal) AS total_value FROM dcs GROUP BY paymentTerms">Group by Terms</button>
+              <button type="button" class="btn btn-outline btn-sm sql-preset" data-sql="SELECT customerName, COUNT(*) AS total_dcs, SUM(grandTotal) AS revenue FROM dcs GROUP BY customerName">Group by Customer</button>
+            </div>
+          </div>
+          <textarea id="sqlQueryInput" class="sql-editor" rows="2">SELECT dcNumber, dcDate, customerName, partNumber, qty, taxableAmount, totalTax, grandTotal FROM dcs LIMIT 50</textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+            <span id="sqlStatus" style="font-size:12px;color:var(--muted);">Supports SELECT, WHERE (=, !=, &gt;, &lt;, LIKE), GROUP BY, COUNT/SUM/AVG, ORDER BY, LIMIT</span>
+            <button id="btnRunSql" type="button" class="btn btn-primary btn-sm">Run SQL Query</button>
+          </div>
+          <div id="sqlResultWrap" class="table-wrap" style="margin-top:10px;display:none;max-height:280px;overflow:auto;"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <datalist id="partsList"></datalist>
+
+  <!-- MODAL: PART MASTER -->
+  <div id="partsModal" class="modal-backdrop no-print">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">Part Master Data</h3>
+        <button id="btnClosePartsModal" type="button" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;">
+        <div class="field"><label>Part Number *</label><input id="pmNo" type="text" /></div>
+        <div class="field"><label>Description</label><input id="pmDesc" type="text" /></div>
+        <div class="field"><label>UOM</label><select id="pmUom"><option>NOS</option><option>SET</option><option>KG</option><option>BOX</option><option>PCS</option></select></div>
+        <div class="field"><label>Unit Price (₹)</label><input id="pmPrice" type="number" step="0.01" value="0" /></div>
+        <div class="field"><label>GST %</label><input id="pmGst" type="number" step="0.5" value="18" /></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+        <button id="btnPartSave" type="button" class="btn btn-success btn-sm">Save Part</button>
+        <input id="pmSearch" type="text" placeholder="Search parts..." style="flex:1;padding:6px 10px;border:1px solid var(--line);border-radius:7px;" />
+      </div>
+      <div id="pmMsg" style="font-size:12px;font-weight:600;margin-bottom:6px;"></div>
+      <div class="table-wrap" style="max-height:300px;overflow:auto;">
+        <table class="std-table" style="min-width:580px;">
+          <thead><tr><th>Part No</th><th>Description</th><th>UOM</th><th class="num">Price</th><th class="num">GST %</th><th>Action</th></tr></thead>
+          <tbody id="pmBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SAVED CUSTOMERS -->
+  <div id="customersModal" class="modal-backdrop no-print">
+    <div class="modal-card" style="max-width:680px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">Saved Customer Addresses</h3>
+        <button id="btnCloseCustModal" type="button" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <div class="field"><label>Customer Short Name *</label><input id="custShortName" type="text" placeholder="e.g. Autoliv Jala Plant" /></div>
+      <div class="field"><label>Full TO Address *</label><textarea id="custFullAddr" rows="5"></textarea></div>
+      <button id="btnSaveCustModal" type="button" class="btn btn-success btn-sm" style="margin-bottom:12px;">Save Customer</button>
+      <div class="table-wrap" style="max-height:260px;overflow:auto;">
+        <table class="std-table" style="min-width:500px;">
+          <thead><tr><th>Customer Name</th><th>Address Preview</th><th>Action</th></tr></thead>
+          <tbody id="custListBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LOGO, DEFAULTS & USER PERMISSIONS -->
+  <div id="settingsModal" class="modal-backdrop no-print">
+    <div class="modal-card" style="max-width:780px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;">Logo, Default Addresses &amp; User Access Control</h3>
+        <button id="btnCloseSettings" type="button" class="btn btn-outline btn-sm">Close</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="field">
+          <label>Default FROM Address (Always editable in DC)</label>
+          <textarea id="setFrom" rows="6"></textarea>
+        </div>
+        <div class="field">
+          <label>Default TO Address (Always editable in DC)</label>
+          <textarea id="setTo" rows="6"></textarea>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+        <label class="btn btn-outline btn-sm" style="margin:0;">Upload Company Logo<input id="setLogoFile" type="file" accept="image/*" style="display:none;" /></label>
+        <button id="btnLogoRemove" type="button" class="btn btn-outline btn-sm">Remove Logo</button>
+        <button id="btnSetDefaults" type="button" class="btn btn-outline btn-sm">Reset Default Addresses</button>
+        <button id="btnSetSave" type="button" class="btn btn-success btn-sm">Save Settings to Sheet</button>
+      </div>
+      <div id="setMsg" style="font-size:12.5px;font-weight:600;margin-bottom:14px;"></div>
+
+      <!-- User Accounts & Permissions (Edit / Delete control per user + Password Recovery Email) -->
+      <div id="userAdminSection" style="border-top:1px solid var(--line);padding-top:14px;">
+        <h4 style="margin:0 0 8px;">User Accounts &amp; Edit/Delete Permissions</h4>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr 0.8fr auto auto auto;gap:6px;align-items:end;margin-bottom:10px;">
+          <div class="field" style="margin:0;"><label>User ID</label><input id="uNewName" type="text" placeholder="staff1" /></div>
+          <div class="field" style="margin:0;"><label>Password</label><input id="uNewPass" type="text" placeholder="Pass@123" /></div>
+          <div class="field" style="margin:0;"><label>Recovery Email</label><input id="uNewEmail" type="email" placeholder="user@autoliv.com" /></div>
+          <div class="field" style="margin:0;"><label>Role</label><select id="uNewRole"><option value="staff">Staff</option><option value="admin">Admin</option></select></div>
+          <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px;padding-bottom:8px;"><input id="uCanEdit" type="checkbox" checked /> Edit</label>
+          <label style="font-size:12px;font-weight:600;display:flex;align-items:center;gap:4px;padding-bottom:8px;"><input id="uCanDelete" type="checkbox" /> Delete</label>
+          <button id="btnSaveUser" type="button" class="btn btn-primary btn-sm" style="margin-bottom:2px;">Save User</button>
+        </div>
+        <div class="table-wrap">
+          <table class="std-table" style="min-width:560px;">
+            <thead><tr><th>User ID</th><th>Recovery Email</th><th>Role</th><th>Can Edit</th><th>Can Delete</th><th>Status</th></tr></thead>
+            <tbody id="usersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CLEAR ALL -->
+  <div id="clearModal" class="modal-backdrop no-print">
+    <div class="modal-card" style="max-width:480px;">
+      <h3 style="margin:0 0 8px;color:var(--err);">Backup &amp; Clear All Records</h3>
+      <p style="font-size:13px;color:var(--muted);">This downloads an Excel backup of all DCs first, then clears the Google Sheet records so numbering restarts at 00001.</p>
+      <div class="field">
+        <label>Type DELETE ALL to confirm</label>
+        <input id="clearConfirmInput" type="text" placeholder="DELETE ALL" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button id="btnClearCancel" type="button" class="btn btn-outline btn-sm">Cancel</button>
+        <button id="btnClearStart" type="button" class="btn btn-danger btn-sm" disabled>Export &amp; Delete All</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULT_FROM = [
+        "Autoliv India Pvt. Ltd.",
+        "PLOT NO 31, 32-P, 33 P",
+        "Hi-Tech Defence and Aerospace Park",
+        "(IT Sector) Jala Industrial Area, North",
+        "KIADB INDUSTRIAL AREA BENGALURU",
+        "Yelahanka Bengaluru 562149",
+        "City : BENGALURU",
+        "State : KARNATAKA",
+        "Country : IND",
+        "State Code : 29",
+        "GSTIN : 29AADCA6222E1ZZ"
+      ].join("\n");
+
+      const DEFAULT_TO = [
+        "Autoliv India Pvt. Ltd.",
+        "PLOT NO 162, 163",
+        "NEAR DEVANAHALLI INTERNATIONAL",
+        "AIRPORT HI TECH DEFENCE AERO SPACE PARK",
+        "KIADB INDUSTRIAL AREA BENGALURU",
+        "Yelahanka Bengaluru 562110",
+        "City : BENGALURU",
+        "State : KARNATAKA",
+        "Country : IND",
+        "State Code : 29",
+        "GSTIN : 29AADCA6222E1ZZ"
+      ].join("\n");
+
+      const STATE = {
+        user: null,
+        records: [],
+        parts: [],
+        users: [],
+        settings: {
+          fromAddr: DEFAULT_FROM,
+          toAddr: DEFAULT_TO,
+          logo: "",
+          customers: []
+        },
+        lastSync: "",
+        editingDcNumber: null,
+        printOrientation: "portrait",
+        barChart: null,
+        pieChart: null
+      };
+
+      const el = (id) => document.getElementById(id);
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const fmtINR = (n) => "₹" + (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const fmtNum = (n) => (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      function showAlert(msg, type = "ok") {
+        const box = el("globalAlert");
+        box.textContent = msg;
+        box.className = "alert no-print alert-" + type;
+        box.style.display = "block";
+        clearTimeout(showAlert._t);
+        showAlert._t = setTimeout(() => { box.style.display = "none"; }, 5000);
+      }
+
+      function nowDateStr(d = new Date()) {
+        const m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        return `${String(d.getDate()).padStart(2, "0")}-${m[d.getMonth()]}-${String(d.getFullYear()).slice(-2)}`;
+      }
+
+      function setCloudStatus(ok, text) {
+        const pill = el("cloudPill");
+        pill.className = ok ? "pill pill-ok" : "pill pill-err";
+        el("cloudStatusText").textContent = text;
+      }
+
+      // ---- NAVIGATION (3 MENUS) ----
+      document.querySelectorAll(".nav-tab").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          const tab = btn.dataset.tab;
+          el("view-dashboard").style.display = tab === "dashboard" ? "block" : "none";
+          el("view-create").style.display = tab === "create" ? "block" : "none";
+          el("view-records").style.display = tab === "records" ? "block" : "none";
+          el("printArea").style.display = "none";
+          if (tab === "dashboard") renderDashboard();
+          if (tab === "records") renderRecordsTable();
+        });
+      });
+
+      // ---- AUTH & FORGOT PASSWORD ----
+      el("btnShowForgot").addEventListener("click", () => {
+        el("loginForm").style.display = "none";
+        el("forgotForm").style.display = "block";
+        el("loginAlert").style.display = "none";
+      });
+      el("btnBackLogin").addEventListener("click", () => {
+        el("forgotForm").style.display = "none";
+        el("loginForm").style.display = "block";
+        el("loginAlert").style.display = "none";
+      });
+
+      el("forgotForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const id = el("forgotIdentifier").value.trim();
+        const alertBox = el("loginAlert");
+        el("btnForgotSubmit").disabled = true;
+        try {
+          if (!window.SheetDB.isConfigured()) {
+            throw new Error("Google Sheets URL not configured yet in config.js. Default login is Autoliv / Autoliv123.");
+          }
+          const res = await window.SheetDB.forgotPassword(id);
+          alertBox.className = "alert alert-ok";
+          alertBox.textContent = res.message;
+          alertBox.style.display = "block";
+        } catch (err) {
+          alertBox.className = "alert alert-err";
+          alertBox.textContent = err.message;
+          alertBox.style.display = "block";
+        } finally {
+          el("btnForgotSubmit").disabled = false;
+        }
+      });
+
+      el("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const u = el("loginUser").value.trim();
+        const p = el("loginPass").value;
+        const alertBox = el("loginAlert");
+        el("btnLoginSubmit").disabled = true;
+
+        try {
+          let loggedUser = null;
+          if (window.SheetDB.isConfigured()) {
+            const res = await window.SheetDB.login(u, p);
+            loggedUser = res.user;
+          } else {
+            const localUsers = (window.DC_CONFIG && window.DC_CONFIG.USERS) || {};
+            if (localUsers[u] && localUsers[u].password === p) {
+              loggedUser = Object.assign({ username: u }, localUsers[u]);
+            } else {
+              throw new Error("Invalid User ID or Password.");
+            }
+          }
+          enterApp(loggedUser);
+        } catch (err) {
+          alertBox.className = "alert alert-err";
+          alertBox.textContent = err.message;
+          alertBox.style.display = "block";
+        } finally {
+          el("btnLoginSubmit").disabled = false;
+        }
+      });
+
+      function enterApp(user) {
+        STATE.user = user;
+        sessionStorage.setItem("ALV_SESSION", JSON.stringify(user));
+        el("loginScreen").style.display = "none";
+        el("appShell").style.display = "block";
+        el("activeUserLabel").textContent = user.username;
+        el("activeRoleBadge").textContent = (user.role || "staff").toUpperCase();
+        applySettingsToUI();
+        resetDcForm();
+        syncWithGoogleSheets(true);
+      }
+
+      el("btnLogout").addEventListener("click", () => {
+        sessionStorage.removeItem("ALV_SESSION");
+        STATE.user = null;
+        el("appShell").style.display = "none";
+        el("loginScreen").style.display = "flex";
+        el("loginPass").value = "";
+      });
+
+      // ---- INCREMENTAL GOOGLE SHEETS SYNC ----
+      async function syncWithGoogleSheets(full = false) {
+        if (!window.SheetDB.isConfigured()) {
+          setCloudStatus(false, "Google Sheet: Configure URL in config.js");
+          renderDashboard();
+          return;
+        }
+        try {
+          const data = await window.SheetDB.sync(full ? "" : STATE.lastSync);
+          if (full || !data.incremental) {
+            STATE.records = (data.dcs || []).filter(x => !x.deleted && x.data).map(x => x.data);
+          } else {
+            const map = new Map(STATE.records.map(r => [String(r.dcNumber).toUpperCase(), r]));
+            (data.dcs || []).forEach(item => {
+              const key = String(item.id).toUpperCase();
+              if (item.deleted) map.delete(key);
+              else if (item.data) map.set(key, item.data);
+            });
+            STATE.records = Array.from(map.values());
+          }
+          STATE.lastSync = data.serverTime || new Date().toISOString();
+          STATE.parts = data.parts || [];
+          STATE.users = data.users || [];
+          if (data.settings && data.settings.general) {
+            STATE.settings = Object.assign({}, STATE.settings, data.settings.general);
+            applySettingsToUI();
+          }
+          setCloudStatus(true, `Google Sheet: Connected (${STATE.records.length} DCs)`);
+          refreshPartsDatalist();
+          if (!STATE.editingDcNumber && !el("dcNumber").value) {
+            el("dcNumber").value = generateNextDcNumber();
+          }
+          renderDashboard();
+          renderRecordsTable();
+          renderUsersTable();
+        } catch (err) {
+          setCloudStatus(false, "Google Sheet: Sync Error");
+          showAlert("Google Sheet sync failed: " + err.message, "err");
+        }
+      }
+
+      el("btnSyncNow").addEventListener("click", () => syncWithGoogleSheets(false));
+      setInterval(() => {
+        if (STATE.user && !document.hidden) syncWithGoogleSheets(false);
+      }, 25000);
+
+      // ---- SETTINGS & ADDRESSES (NEVER LOCKED) ----
+      function applySettingsToUI() {
+        el("dcFromAddr").value = STATE.settings.fromAddr || DEFAULT_FROM;
+        el("dcToAddr").value = STATE.settings.toAddr || DEFAULT_TO;
+        if (STATE.settings.logo) {
+          el("formLogo").src = STATE.settings.logo;
+          el("formLogo").style.display = "block";
+        } else {
+          el("formLogo").style.display = "none";
+        }
+        const custSel = el("savedCustomerSelect");
+        const list = STATE.settings.customers || [];
+        custSel.innerHTML = `<option value="">-- Saved Customers (${list.length}) --</option>` +
+          list.map((c, idx) => `<option value="${idx}">${esc(c.name)}</option>`).join("");
+      }
+
+      el("btnResetFrom").addEventListener("click", () => {
+        el("dcFromAddr").value = STATE.settings.fromAddr || DEFAULT_FROM;
+      });
+
+      el("savedCustomerSelect").addEventListener("change", (e) => {
+        const idx = e.target.value;
+        if (idx === "") return;
+        const c = (STATE.settings.customers || [])[Number(idx)];
+        if (c) {
+          el("dcToAddr").value = c.address;
+          showAlert(`Loaded customer "${c.name}" into TO address.`, "ok");
+        }
+      });
+
+      el("btnSaveThisCustomer").addEventListener("click", async () => {
+        const addr = el("dcToAddr").value.trim();
+        if (!addr) return;
+        const firstLine = addr.split("\n")[0].trim().slice(0, 40);
+        const name = prompt("Enter a short name to save this customer address:", firstLine);
+        if (!name) return;
+        const customers = (STATE.settings.customers || []).filter(c => c.name.toLowerCase() !== name.trim().toLowerCase());
+        customers.push({ name: name.trim(), address: addr });
+        STATE.settings.customers = customers;
+        applySettingsToUI();
+        if (window.SheetDB.isConfigured()) {
+          await window.SheetDB.saveSettings("general", STATE.settings);
+        }
+        showAlert(`Customer "${name.trim()}" saved for future DCs.`, "ok");
+      });
+
+      // ---- DC CREATION FORM & CALCULATIONS ----
+      function generateNextDcNumber() {
+        const yr = new Date().getFullYear();
+        let max = 0;
+        STATE.records.forEach(r => {
+          const m = /^WH-(\d{4})-(\d+)$/i.exec(String(r.dcNumber || "").trim());
+          if (m && Number(m[1]) === yr) max = Math.max(max, Number(m[2]));
+        });
+        return `WH-${yr}-${String(max + 1).padStart(5, "0")}`;
+      }
+
+      function refreshPartsDatalist() {
+        el("partsList").innerHTML = STATE.parts.map(p =>
+          `<option value="${esc(p.partNumber)}">${esc(p.description || "")} (₹${p.unitPrice})</option>`
+        ).join("");
+      }
+
+      function addLineItemRow(item = {}) {
+        const tbody = el("itemsBody");
+        const sl = tbody.children.length + 1;
+        const tr = document.createElement("tr");
+        const mode = el("gstMode").value;
+        const defaultHalf = mode === "INTRA" ? (item.cgstRate ?? 9) : 0;
+        const defaultIgst = mode === "INTER" ? (item.igstRate ?? 18) : 0;
+
+        tr.innerHTML = `
+          <td class="sl-cell">${sl}</td>
+          <td class="left">
+            <input type="text" class="inp-part" list="partsList" placeholder="Part No / Description" value="${esc(item.partNumber || "")}" />
+          </td>
+          <td><input type="number" class="inp-qty num" min="0" step="any" value="${item.qty ?? 1}" /></td>
+          <td>
+            <select class="inp-uom">
+              ${["NOS", "SET", "KG", "BOX", "PCS", "MTR"].map(u => `<option ${u === (item.uom || "NOS") ? "selected" : ""}>${u}</option>`).join("")}
+            </select>
+          </td>
+          <td><input type="number" class="inp-price num" min="0" step="0.01" value="${item.unitPrice ?? 0}" /></td>
+          <td class="cell-amount num">0.00</td>
+          <td><input type="number" class="inp-cgst-rate num" min="0" max="50" step="0.5" value="${defaultHalf}" /></td>
+          <td class="cell-cgst-amt num">0.00</td>
+          <td><input type="number" class="inp-sgst-rate num" min="0" max="50" step="0.5" value="${defaultHalf}" /></td>
+          <td class="cell-sgst-amt num">0.00</td>
+          <td><input type="number" class="inp-igst-rate num" min="0" max="50" step="0.5" value="${defaultIgst}" /></td>
+          <td class="cell-igst-amt num">0.00</td>
+          <td><button type="button" class="btn btn-danger btn-sm btn-del-row" style="padding:2px 7px;">×</button></td>
+        `;
+
+        tr.querySelector(".inp-part").addEventListener("change", (e) => {
+          const found = STATE.parts.find(p => String(p.partNumber).toUpperCase() === e.target.value.trim().toUpperCase());
+          if (found) {
+            tr.querySelector(".inp-uom").value = found.uom || "NOS";
+            tr.querySelector(".inp-price").value = Number(found.unitPrice) || 0;
+            const gst = Number(found.gstPct) || 0;
+            if (el("gstMode").value === "INTRA") {
+              tr.querySelector(".inp-cgst-rate").value = gst / 2;
+              tr.querySelector(".inp-sgst-rate").value = gst / 2;
+              tr.querySelector(".inp-igst-rate").value = 0;
+            } else if (el("gstMode").value === "INTER") {
+              tr.querySelector(".inp-cgst-rate").value = 0;
+              tr.querySelector(".inp-sgst-rate").value = 0;
+              tr.querySelector(".inp-igst-rate").value = gst;
+            }
+            recalcDc();
+          }
+        });
+
+        tr.querySelectorAll("input, select").forEach(inp => inp.addEventListener("input", recalcDc));
+        tr.querySelector(".btn-del-row").addEventListener("click", () => {
+          if (tbody.children.length <= 1) return showAlert("At least 1 item row is required.", "warn");
+          tr.remove();
+          Array.from(tbody.children).forEach((r, idx) => r.querySelector(".sl-cell").textContent = idx + 1);
+          recalcDc();
+        });
+
+        tbody.appendChild(tr);
+        recalcDc();
+      }
+
+      function recalcDc() {
+        let totalQty = 0, totalTaxable = 0, totalCgst = 0, totalSgst = 0, totalIgst = 0;
+        Array.from(el("itemsBody").children).forEach(tr => {
+          const qty = Number(tr.querySelector(".inp-qty").value) || 0;
+          const price = Number(tr.querySelector(".inp-price").value) || 0;
+          const cgstR = Number(tr.querySelector(".inp-cgst-rate").value) || 0;
+          const sgstR = Number(tr.querySelector(".inp-sgst-rate").value) || 0;
+          const igstR = Number(tr.querySelector(".inp-igst-rate").value) || 0;
+
+          const amt = qty * price;
+          const cAmt = amt * (cgstR / 100);
+          const sAmt = amt * (sgstR / 100);
+          const iAmt = amt * (igstR / 100);
+
+          tr.querySelector(".cell-amount").textContent = fmtNum(amt);
+          tr.querySelector(".cell-cgst-amt").textContent = fmtNum(cAmt);
+          tr.querySelector(".cell-sgst-amt").textContent = fmtNum(sAmt);
+          tr.querySelector(".cell-igst-amt").textContent = fmtNum(iAmt);
+
+          totalQty += qty;
+          totalTaxable += amt;
+          totalCgst += cAmt;
+          totalSgst += sAmt;
+          totalIgst += iAmt;
+        });
+
+        const totalTax = totalCgst + totalSgst + totalIgst;
+        const grandTotal = totalTaxable + totalTax;
+
+        el("footTotalQty").textContent = totalQty;
+        el("footTotalTaxable").textContent = fmtNum(totalTaxable);
+        el("footTotalCgst").textContent = fmtNum(totalCgst);
+        el("footTotalSgst").textContent = fmtNum(totalSgst);
+        el("footTotalIgst").textContent = fmtNum(totalIgst);
+
+        el("sumTaxable").textContent = fmtINR(totalTaxable);
+        el("sumCgst").textContent = fmtINR(totalCgst);
+        el("sumSgst").textContent = fmtINR(totalSgst);
+        el("sumIgst").textContent = fmtINR(totalIgst);
+        el("sumGrand").textContent = fmtINR(grandTotal);
+
+        return { totalQty, totalTaxable, totalCgst, totalSgst, totalIgst, totalTax, grandTotal };
+      }
+
+      el("gstMode").addEventListener("change", () => {
+        const m = el("gstMode").value;
+        Array.from(el("itemsBody").children).forEach(tr => {
+          if (m === "INTRA") {
+            tr.querySelector(".inp-cgst-rate").value = 9;
+            tr.querySelector(".inp-sgst-rate").value = 9;
+            tr.querySelector(".inp-igst-rate").value = 0;
+          } else if (m === "INTER") {
+            tr.querySelector(".inp-cgst-rate").value = 0;
+            tr.querySelector(".inp-sgst-rate").value = 0;
+            tr.querySelector(".inp-igst-rate").value = 18;
+          } else {
+            tr.querySelector(".inp-cgst-rate").value = 0;
+            tr.querySelector(".inp-sgst-rate").value = 0;
+            tr.querySelector(".inp-igst-rate").value = 0;
+          }
+        });
+        recalcDc();
+      });
+
+      el("copyTypeSelect").addEventListener("change", () => {
+        el("copyStripLabel").textContent = el("copyTypeSelect").value;
+      });
+
+      function resetDcForm() {
+        STATE.editingDcNumber = null;
+        el("editBanner").style.display = "none";
+        el("dcNumber").readOnly = false;
+        el("dcNumber").value = generateNextDcNumber();
+        el("dcDate").value = nowDateStr();
+        el("dcFromAddr").value = STATE.settings.fromAddr || DEFAULT_FROM;
+        el("dcToAddr").value = STATE.settings.toAddr || DEFAULT_TO;
+        el("transportMode").value = "";
+        el("numPackages").value = "";
+        el("transporter").value = "";
+        el("vehicleNo").value = "";
+        el("dcRemarks").value = "";
+        el("itemsBody").innerHTML = "";
+        addLineItemRow({ partNumber: "", qty: 1, uom: "NOS", unitPrice: 0, cgstRate: 9 });
+      }
+
+      el("btnNewDc").addEventListener("click", resetDcForm);
+      el("btnAddItem").addEventListener("click", () => addLineItemRow());
+      el("btnAutoDc").addEventListener("click", () => { el("dcNumber").value = generateNextDcNumber(); });
+      el("btnCancelEdit").addEventListener("click", resetDcForm);
+
+      el("btnSaveDc").addEventListener("click", async () => {
+        const dcNumber = el("dcNumber").value.trim().toUpperCase();
+        if (!dcNumber) return showAlert("DC Number is required.", "err");
+
+        const items = Array.from(el("itemsBody").children).map(tr => {
+          const qty = Number(tr.querySelector(".inp-qty").value) || 0;
+          const unitPrice = Number(tr.querySelector(".inp-price").value) || 0;
+          const cgstRate = Number(tr.querySelector(".inp-cgst-rate").value) || 0;
+          const sgstRate = Number(tr.querySelector(".inp-sgst-rate").value) || 0;
+          const igstRate = Number(tr.querySelector(".inp-igst-rate").value) || 0;
+          const amount = qty * unitPrice;
+          return {
+            partNumber: tr.querySelector(".inp-part").value.trim(),
+            qty,
+            uom: tr.querySelector(".inp-uom").value,
+            unitPrice,
+            amount,
+            cgstRate,
+            cgstAmt: amount * (cgstRate / 100),
+            sgstRate,
+            sgstAmt: amount * (sgstRate / 100),
+            igstRate,
+            igstAmt: amount * (igstRate / 100)
+          };
+        });
+
+        const sums = recalcDc();
+        const toLines = el("dcToAddr").value.trim().split("\n");
+        const customerName = (toLines[0] || "Autoliv India Pvt. Ltd.").replace(/^TO\s*:?-?\s*/i, "").trim();
+
+        const dcObj = {
+          dcNumber,
+          dcDate: el("dcDate").value,
+          fromAddr: el("dcFromAddr").value.trim(),
+          toAddr: el("dcToAddr").value.trim(),
+          customerName,
+          gstin: el("dcGstin").value.trim(),
+          pan: el("dcPan").value.trim(),
+          cin: el("dcCin").value.trim(),
+          paymentTerms: el("paymentTerms").value,
+          transportMode: el("transportMode").value.trim(),
+          numPackages: el("numPackages").value.trim(),
+          transporter: el("transporter").value.trim(),
+          vehicleNo: el("vehicleNo").value.trim(),
+          copyType: el("copyTypeSelect").value,
+          remarks: el("dcRemarks").value.trim(),
+          partNumber: items.map(i => i.partNumber).filter(Boolean).join(", ") || "ITEM",
+          qty: sums.totalQty,
+          taxableAmount: sums.totalTaxable,
+          cgstAmt: sums.totalCgst,
+          sgstAmt: sums.totalSgst,
+          igstAmt: sums.totalIgst,
+          totalTax: sums.totalTax,
+          grandTotal: sums.grandTotal,
+          items,
+          savedBy: STATE.user ? STATE.user.username : "Autoliv",
+          savedAt: new Date().toISOString()
+        };
+
+        el("btnSaveDc").disabled = true;
+        try {
+          if (window.SheetDB.isConfigured()) {
+            await window.SheetDB.saveDc(dcObj, !STATE.editingDcNumber);
+            await syncWithGoogleSheets(false);
+          } else {
+            const idx = STATE.records.findIndex(r => r.dcNumber === dcNumber);
+            if (idx >= 0 && !STATE.editingDcNumber) throw new Error("Duplicate DC Number blocked.");
+            if (idx >= 0) STATE.records[idx] = dcObj;
+            else STATE.records.unshift(dcObj);
+          }
+          showAlert(`DC ${dcNumber} saved successfully!`, "ok");
+          resetDcForm();
+        } catch (err) {
+          showAlert(err.code === "duplicate" ? `Duplicate DC Number "${dcNumber}" already exists!` : err.message, "err");
+        } finally {
+          el("btnSaveDc").disabled = false;
+        }
+      });
+
+      // ---- PRINT EXACT PHYSICAL SAMPLE FORMAT ----
+      function buildSamplePrintHtml() {
+        const sums = recalcDc();
+        const rows = Array.from(el("itemsBody").children);
+        const minRows = Math.max(4, rows.length); // Includes blank rows like physical form
+        let itemRowsHtml = "";
+
+        for (let i = 0; i < minRows; i++) {
+          if (i < rows.length) {
+            const tr = rows[i];
+            const pn = esc(tr.querySelector(".inp-part").value);
+            const qty = tr.querySelector(".inp-qty").value || "";
+            const uom = esc(tr.querySelector(".inp-uom").value);
+            const pr = fmtNum(tr.querySelector(".inp-price").value);
+            const amt = tr.querySelector(".cell-amount").textContent;
+            const cr = tr.querySelector(".inp-cgst-rate").value;
+            const ca = tr.querySelector(".cell-cgst-amt").textContent;
+            const sr = tr.querySelector(".inp-sgst-rate").value;
+            const sa = tr.querySelector(".cell-sgst-amt").textContent;
+            const ir = tr.querySelector(".inp-igst-rate").value;
+            const ia = tr.querySelector(".cell-igst-amt").textContent;
+
+            itemRowsHtml += `
+              <tr>
+                <td>${i + 1}</td>
+                <td style="text-align:left;font-weight:700;">${pn}</td>
+                <td>${qty}</td>
+                <td>${uom}</td>
+                <td style="text-align:right;">${pr}</td>
+                <td style="text-align:right;font-weight:700;">${amt}</td>
+                <td>${Number(cr) ? cr + "%" : ""}</td>
+                <td style="text-align:right;">${Number(cr) ? ca : ""}</td>
+                <td>${Number(sr) ? sr + "%" : ""}</td>
+                <td style="text-align:right;">${Number(sr) ? sa : ""}</td>
+                <td>${Number(ir) ? ir + "%" : ""}</td>
+                <td style="text-align:right;">${Number(ir) ? ia : ""}</td>
+              </tr>`;
+          } else {
+            itemRowsHtml += `<tr><td>${i + 1}</td><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+          }
+        }
+
+        const fromLines = el("dcFromAddr").value.split("\n").map(l => esc(l)).join("<br/>");
+        const toLines = el("dcToAddr").value.split("\n").map(l => esc(l)).join("<br/>");
+
+        return `
+          <div style="border:2px solid #000;font-family:Arial,sans-serif;color:#000;background:#fff;">
+            <div style="display:grid;grid-template-columns:200px 1fr 120px;align-items:center;border-bottom:1.5px solid #000;padding:8px 12px;">
+              <div style="font-size:28px;font-weight:900;color:#003366;">
+                ${STATE.settings.logo ? `<img src="${STATE.settings.logo}" style="max-height:46px;max-width:180px;"/>` : "Autoliv"}
+              </div>
+              <div style="text-align:center;">
+                <div style="font-size:17px;font-weight:900;">DELIVERY CHALLAN</div>
+                <div style="font-size:13px;font-weight:700;">Autoliv India Pvt. Ltd.</div>
+                <div style="font-size:9.5px;">PLOT NO 31, 32-P, 33 P, Hi-Tech Defence and Aerospace Park, KIADB Industrial Area, Yelahanka Bengaluru 562149</div>
+              </div>
+              <div style="text-align:right;font-size:26px;font-weight:900;color:#003366;">CWC</div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr 1.05fr;border-bottom:1.5px solid #000;font-size:10.5px;line-height:1.38;">
+              <div style="padding:7px 9px;border-right:1.5px solid #000;">
+                <strong>FROM:-</strong><br/>${fromLines}
+              </div>
+              <div style="padding:7px 9px;border-right:1.5px solid #000;">
+                <strong>TO:-</strong><br/>${toLines}
+              </div>
+              <div style="padding:7px 9px;">
+                <table style="width:100%;border-collapse:collapse;font-size:10.5px;">
+                  <tr><td style="font-weight:700;">DC Number :</td><td style="font-weight:800;">${esc(el("dcNumber").value)}</td></tr>
+                  <tr><td style="font-weight:700;">Date :</td><td>${esc(el("dcDate").value)}</td></tr>
+                  <tr><td style="font-weight:700;">GSTIN :</td><td>${esc(el("dcGstin").value)}</td></tr>
+                  <tr><td style="font-weight:700;">PAN :</td><td>${esc(el("dcPan").value)}</td></tr>
+                  <tr><td style="font-weight:700;">CIN :</td><td>${esc(el("dcCin").value)}</td></tr>
+                  <tr><td style="font-weight:700;">Payment Terms :</td><td>${esc(el("paymentTerms").value)}</td></tr>
+                  <tr><td style="font-weight:700;">Mode of Transportation :</td><td>${esc(el("transportMode").value)}</td></tr>
+                  <tr><td style="font-weight:700;">No of packages :</td><td>${esc(el("numPackages").value)}</td></tr>
+                  <tr><td style="font-weight:700;">Transporter Name :</td><td>${esc(el("transporter").value)}</td></tr>
+                  <tr><td style="font-weight:700;">Shipper No :</td><td>${esc(el("vehicleNo").value)}</td></tr>
+                </table>
+              </div>
+            </div>
+
+            <div style="text-align:center;font-weight:800;font-size:11.5px;padding:4px;border-bottom:1.5px solid #000;letter-spacing:1px;">
+              ${esc(el("copyTypeSelect").value)}
+            </div>
+
+            <table style="width:100%;border-collapse:collapse;font-size:10.5px;text-align:center;">
+              <thead>
+                <tr style="background:#f3f4f6;">
+                  <th rowspan="2" style="border:1px solid #000;padding:4px;">SL NO</th>
+                  <th rowspan="2" style="border:1px solid #000;padding:4px;">PART NO</th>
+                  <th rowspan="2" style="border:1px solid #000;padding:4px;">Quantity</th>
+                  <th rowspan="2" style="border:1px solid #000;padding:4px;">UOM</th>
+                  <th rowspan="2" style="border:1px solid #000;padding:4px;">PRICE</th>
+                  <th rowspan="2" style="border:1px solid #000;padding:4px;">AMOUNT</th>
+                  <th colspan="2" style="border:1px solid #000;padding:4px;">CGST</th>
+                  <th colspan="2" style="border:1px solid #000;padding:4px;">SGST/UTGST</th>
+                  <th colspan="2" style="border:1px solid #000;padding:4px;">IGST</th>
+                </tr>
+                <tr style="background:#f3f4f6;">
+                  <th style="border:1px solid #000;padding:3px;">RATE</th>
+                  <th style="border:1px solid #000;padding:3px;">Amount</th>
+                  <th style="border:1px solid #000;padding:3px;">RATE</th>
+                  <th style="border:1px solid #000;padding:3px;">Amount</th>
+                  <th style="border:1px solid #000;padding:3px;">RATE</th>
+                  <th style="border:1px solid #000;padding:3px;">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemRowsHtml}
+                <tr style="font-weight:800;background:#f9fafb;">
+                  <td colspan="2" style="border:1px solid #000;padding:5px;">TOTAL</td>
+                  <td style="border:1px solid #000;padding:5px;">${sums.totalQty}</td>
+                  <td style="border:1px solid #000;padding:5px;"></td>
+                  <td style="border:1px solid #000;padding:5px;"></td>
+                  <td style="border:1px solid #000;padding:5px;text-align:right;">${fmtNum(sums.totalTaxable)}</td>
+                  <td style="border:1px solid #000;padding:5px;"></td>
+                  <td style="border:1px solid #000;padding:5px;text-align:right;">${fmtNum(sums.totalCgst)}</td>
+                  <td style="border:1px solid #000;padding:5px;"></td>
+                  <td style="border:1px solid #000;padding:5px;text-align:right;">${fmtNum(sums.totalSgst)}</td>
+                  <td style="border:1px solid #000;padding:5px;"></td>
+                  <td style="border:1px solid #000;padding:5px;text-align:right;">${fmtNum(sums.totalIgst)}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div style="display:grid;grid-template-columns:1.35fr 1fr;border-top:1.5px solid #000;font-size:11px;">
+              <div style="padding:10px 14px;border-right:1.5px solid #000;display:flex;flex-direction:column;justify-content:space-between;min-height:115px;">
+                <div>${el("dcRemarks").value ? "<strong>Remarks:</strong> " + esc(el("dcRemarks").value) : ""}</div>
+                <div style="text-align:right;">
+                  <div style="font-weight:700;">For Autoliv India Pvt. Ltd.</div>
+                  <div style="margin-top:34px;font-weight:700;">Authorized Signatory</div>
+                </div>
+              </div>
+              <div>
+                <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
+                  <tr><td style="border-bottom:1px solid #000;border-right:1px solid #000;padding:5px 8px;font-weight:700;">Total Amount:</td><td style="border-bottom:1px solid #000;padding:5px 8px;text-align:right;font-weight:800;">${fmtNum(sums.totalTaxable)}</td></tr>
+                  <tr><td style="border-bottom:1px solid #000;border-right:1px solid #000;padding:5px 8px;font-weight:700;">CGST:</td><td style="border-bottom:1px solid #000;padding:5px 8px;text-align:right;font-weight:800;">${fmtNum(sums.totalCgst)}</td></tr>
+                  <tr><td style="border-bottom:1px solid #000;border-right:1px solid #000;padding:5px 8px;font-weight:700;">SGST:</td><td style="border-bottom:1px solid #000;padding:5px 8px;text-align:right;font-weight:800;">${fmtNum(sums.totalSgst)}</td></tr>
+                  <tr><td style="border-bottom:1px solid #000;border-right:1px solid #000;padding:5px 8px;font-weight:700;">IGST:</td><td style="border-bottom:1px solid #000;padding:5px 8px;text-align:right;font-weight:800;">${fmtNum(sums.totalIgst)}</td></tr>
+                  <tr style="background:#f3f4f6;"><td style="border-right:1px solid #000;padding:6px 8px;font-weight:800;font-size:12.5px;">Grand Total:</td><td style="padding:6px 8px;text-align:right;font-weight:900;font-size:12.5px;">${fmtNum(sums.grandTotal)}</td></tr>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function openPrint(orient) {
+        STATE.printOrientation = orient;
+        el("printContent").innerHTML = buildSamplePrintHtml();
+        el("printArea").style.display = "block";
+        el("printArea").scrollIntoView({ behavior: "smooth" });
+      }
+      el("btnPrintPortrait").addEventListener("click", () => openPrint("portrait"));
+      el("btnPrintLandscape").addEventListener("click", () => openPrint("landscape"));
+      el("btnClosePrint").addEventListener("click", () => { el("printArea").style.display = "none"; });
+      el("btnTriggerPrint").addEventListener("click", () => {
+        const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(el("dcNumber").value)}</title>
+        <style>@page{size:A4 ${STATE.printOrientation};margin:8mm;}body{margin:0;padding:8px;}@media print{.no-p{display:none}}</style>
+        </head><body><div class="no-p" style="margin-bottom:8px;"><button onclick="window.print()">Print Now</button></div>${buildSamplePrintHtml()}</body></html>`;
+        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `DC_${el("dcNumber").value || "Print"}.html`;
+        a.click();
+      });
+
+      // ---- MENU 1: DASHBOARD CHARTS & INSIGHTS ----
+      function renderDashboard() {
+        const recs = STATE.records;
+        el("kpiDcCount").textContent = recs.length;
+        el("lblSavedCount").textContent = recs.length;
+
+        let qty = 0, taxable = 0, grand = 0;
+        const byMonth = {};
+        const byTerms = { Returnable: 0, "Non-Returnable": 0 };
+        const byCustomer = {};
+
+        recs.forEach(r => {
+          const q = Number(r.qty) || 0;
+          const t = Number(r.taxableAmount) || 0;
+          const g = Number(r.grandTotal) || 0;
+          qty += q; taxable += t; grand += g;
+
+          const dt = String(r.dcDate || "Recent");
+          const key = dt.includes("-") ? dt.split("-").slice(1).join("-") : dt;
+          byMonth[key] = (byMonth[key] || 0) + g;
+
+          const term = r.paymentTerms || "Returnable";
+          byTerms[term] = (byTerms[term] || 0) + g;
+
+          const cust = r.customerName || "Autoliv";
+          byCustomer[cust] = (byCustomer[cust] || 0) + g;
+        });
+
+        el("kpiTotalQty").textContent = qty.toLocaleString("en-IN");
+        el("kpiTaxable").textContent = fmtINR(taxable);
+        el("kpiGrandTotal").textContent = fmtINR(grand);
+
+        // Insights text
+        const ins = [];
+        if (!recs.length) {
+          ins.push("No Delivery Challans recorded yet. Open '2. DC Creation' to create your first challan.");
+        } else {
+          const avgVal = grand / recs.length;
+          const topCust = Object.entries(byCustomer).sort((a, b) => b[1] - a[1])[0];
+          ins.push(`Total of ${recs.length} Delivery Challan(s) processed with a combined Grand Total of ${fmtINR(grand)} (Average DC value: ${fmtINR(avgVal)}).`);
+          if (topCust) ins.push(`Top Recipient / Plant: "${topCust[0]}" accounting for ${fmtINR(topCust[1])} (${((topCust[1] / (grand || 1)) * 100).toFixed(1)}% of total value).`);
+          ins.push(`Returnable dispatches total ${fmtINR(byTerms["Returnable"] || 0)} vs Non-Returnable dispatches at ${fmtINR(byTerms["Non-Returnable"] || 0)}.`);
+        }
+        el("dashboardInsightsList").innerHTML = ins.map(i => `<li>${esc(i)}</li>`).join("");
+
+        if (typeof Chart === "undefined") return;
+        const barLabels = Object.keys(byMonth).slice(-8);
+        const barData = barLabels.map(k => byMonth[k]);
+
+        if (STATE.barChart) STATE.barChart.destroy();
+        STATE.barChart = new Chart(el("barChartCanvas"), {
+          type: "bar",
+          data: {
+            labels: barLabels.length ? barLabels : ["No Data"],
+            datasets: [{
+              label: "Dispatch Value (₹)",
+              data: barData.length ? barData : [0],
+              backgroundColor: "rgba(37, 99, 235, 0.78)",
+              borderRadius: 6
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        const pieEntries = Object.entries(byCustomer).slice(0, 6);
+        if (STATE.pieChart) STATE.pieChart.destroy();
+        STATE.pieChart = new Chart(el("pieChartCanvas"), {
+          type: "pie",
+          data: {
+            labels: pieEntries.length ? pieEntries.map(e => e[0]) : ["No Data"],
+            datasets: [{
+              data: pieEntries.length ? pieEntries.map(e => e[1]) : [1],
+              backgroundColor: ["#2563eb", "#0ea5e9", "#16a34a", "#f59e0b", "#8b5cf6", "#ec4899"]
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      // ---- MENU 3: RECORDS TABLE, EDIT/DELETE PERMISSIONS & SQL CONSOLE ----
+      function renderRecordsTable() {
+        const q = el("recSearchInput").value.trim().toLowerCase();
+        const term = el("recFilterTerms").value;
+        const sort = el("recSortBy").value;
+
+        let list = STATE.records.filter(r => {
+          if (term && r.paymentTerms !== term) return false;
+          if (!q) return true;
+          return [r.dcNumber, r.dcDate, r.customerName, r.partNumber, r.vehicleNo]
+            .some(v => String(v || "").toLowerCase().includes(q));
+        });
+
+        if (sort === "oldest") list.sort((a, b) => String(a.savedAt).localeCompare(String(b.savedAt)));
+        else if (sort === "amount_desc") list.sort((a, b) => (Number(b.grandTotal) || 0) - (Number(a.grandTotal) || 0));
+        else if (sort === "dc_asc") list.sort((a, b) => String(a.dcNumber).localeCompare(String(b.dcNumber)));
+        else list.sort((a, b) => String(b.savedAt).localeCompare(String(a.savedAt)));
+
+        const canEdit = STATE.user && (STATE.user.role === "admin" || STATE.user.canEdit);
+        const canDelete = STATE.user && (STATE.user.role === "admin" || STATE.user.canDelete);
+
+        const tbody = el("recordsTableBody");
+        if (!list.length) {
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:18px;color:var(--muted);">No records found.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = list.map(r => `
+          <tr>
+            <td><strong>${esc(r.dcNumber)}</strong></td>
+            <td>${esc(r.dcDate)}</td>
+            <td>${esc(r.customerName)}</td>
+            <td>${esc(r.partNumber)}</td>
+            <td class="num">${r.qty}</td>
+            <td class="num">${fmtNum(r.taxableAmount)}</td>
+            <td class="num">${fmtNum(r.totalTax)}</td>
+            <td class="num"><strong>${fmtINR(r.grandTotal)}</strong></td>
+            <td>${esc(r.paymentTerms)}</td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-outline btn-sm act-view" data-dc="${esc(r.dcNumber)}">Load</button>
+              ${canEdit ? `<button type="button" class="btn btn-primary btn-sm act-edit" data-dc="${esc(r.dcNumber)}">Edit</button>` : ""}
+              ${canDelete ? `<button type="button" class="btn btn-danger btn-sm act-del" data-dc="${esc(r.dcNumber)}">Delete</button>` : ""}
+            </td>
+          </tr>
+        `).join("");
+      }
+
+      ["recSearchInput", "recFilterTerms", "recSortBy"].forEach(id => el(id).addEventListener("input", renderRecordsTable));
+      el("btnResetFilters").addEventListener("click", () => {
+        el("recSearchInput").value = ""; el("recFilterTerms").value = ""; el("recSortBy").value = "newest";
+        renderRecordsTable();
+      });
+
+      el("recordsTableBody").addEventListener("click", async (e) => {
+        const btn = e.target.closest("button");
+        if (!btn) return;
+        const dcNo = btn.dataset.dc;
+        const rec = STATE.records.find(r => r.dcNumber === dcNo);
+        if (!rec) return;
+
+        if (btn.classList.contains("act-view") || btn.classList.contains("act-edit")) {
+          const isEdit = btn.classList.contains("act-edit");
+          document.querySelector('[data-tab="create"]').click();
+          STATE.editingDcNumber = isEdit ? rec.dcNumber : null;
+          el("editBanner").style.display = isEdit ? "flex" : "none";
+          el("editBannerText").textContent = `Editing DC ${rec.dcNumber}`;
+          el("dcNumber").value = rec.dcNumber;
+          el("dcNumber").readOnly = isEdit;
+          el("dcDate").value = rec.dcDate || nowDateStr();
+          el("dcFromAddr").value = rec.fromAddr || DEFAULT_FROM;
+          el("dcToAddr").value = rec.toAddr || DEFAULT_TO;
+          el("dcGstin").value = rec.gstin || "29AADCA6222E1ZZ";
+          el("dcPan").value = rec.pan || "AADCA6222E";
+          el("dcCin").value = rec.cin || "U34300KA2000PTC056723";
+          el("paymentTerms").value = rec.paymentTerms || "Returnable";
+          el("transportMode").value = rec.transportMode || "";
+          el("numPackages").value = rec.numPackages || "";
+          el("transporter").value = rec.transporter || "";
+          el("vehicleNo").value = rec.vehicleNo || "";
+          el("dcRemarks").value = rec.remarks || "";
+          el("itemsBody").innerHTML = "";
+          (rec.items && rec.items.length ? rec.items : [{ partNumber: rec.partNumber, qty: rec.qty, unitPrice: rec.taxableAmount / (rec.qty || 1) }])
+            .forEach(it => addLineItemRow(it));
+          recalcDc();
+          showAlert(isEdit ? `Editing DC ${rec.dcNumber}. Update and click Save.` : `Loaded DC ${rec.dcNumber} for viewing/cloning.`, "ok");
+        } else if (btn.classList.contains("act-del")) {
+          if (!confirm(`Delete Delivery Challan ${dcNo}?`)) return;
+          if (window.SheetDB.isConfigured()) await window.SheetDB.deleteDc(dcNo);
+          STATE.records = STATE.records.filter(r => r.dcNumber !== dcNo);
+          renderRecordsTable();
+          renderDashboard();
+          showAlert(`DC ${dcNo} deleted.`, "ok");
+        }
+      });
+
+      // ---- SQL ENGINE (Client-side SQLite-compatible query runner) ----
+      document.querySelectorAll(".sql-preset").forEach(b => {
+        b.addEventListener("click", () => {
+          el("sqlQueryInput").value = b.dataset.sql;
+          runSqlQuery();
+        });
+      });
+
+      function runSqlQuery() {
+        const raw = el("sqlQueryInput").value.trim().replace(/;$/, "");
+        const wrap = el("sqlResultWrap");
+        try {
+          const m = /^SELECT\s+(.+?)\s+FROM\s+dcs(?:\s+WHERE\s+(.+?))?(?:\s+GROUP\s+BY\s+(.+?))?(?:\s+ORDER\s+BY\s+(.+?))?(?:\s+LIMIT\s+(\d+))?$/i.exec(raw);
+          if (!m) throw new Error("Syntax: SELECT cols FROM dcs [WHERE ...] [GROUP BY col] [ORDER BY col ASC|DESC] [LIMIT n]");
+
+          let rows = STATE.records.map(r => Object.assign({}, r));
+          const [, selectPart, wherePart, groupPart, orderPart, limitPart] = m;
+
+          if (wherePart) {
+            const cond = /^(\w+)\s*(=|!=|>|<|>=|<=|LIKE)\s*['"]?(.+?)['"]?$/i.exec(wherePart.trim());
+            if (cond) {
+              const [, col, op, val] = cond;
+              rows = rows.filter(r => {
+                const rv = r[col];
+                if (op.toUpperCase() === "LIKE") {
+                  const rx = new RegExp("^" + val.replace(/%/g, ".*") + "$", "i");
+                  return rx.test(String(rv || ""));
+                }
+                const n1 = Number(rv), n2 = Number(val);
+                const isNum = !isNaN(n1) && !isNaN(n2);
+                if (op === "=") return String(rv).toLowerCase() === val.toLowerCase();
+                if (op === "!=") return String(rv).toLowerCase() !== val.toLowerCase();
+                if (op === ">") return isNum ? n1 > n2 : String(rv) > val;
+                if (op === "<") return isNum ? n1 < n2 : String(rv) < val;
+                if (op === ">=") return isNum ? n1 >= n2 : String(rv) >= val;
+                if (op === "<=") return isNum ? n1 <= n2 : String(rv) <= val;
+                return true;
+              });
+            }
+          }
+
+          let resultRows = [];
+          if (groupPart) {
+            const gCol = groupPart.trim();
+            const groups = new Map();
+            rows.forEach(r => {
+              const k = String(r[gCol] ?? "N/A");
+              if (!groups.has(k)) groups.set(k, []);
+              groups.get(k).push(r);
+            });
+            const cols = selectPart.split(",").map(s => s.trim());
+            groups.forEach((gRows, k) => {
+              const outObj = {};
+              cols.forEach(c => {
+                const agg = /^(COUNT|SUM|AVG)\(([^)]+)\)(?:\s+AS\s+(\w+))?$/i.exec(c);
+                if (agg) {
+                  const fn = agg[1].toUpperCase(), fld = agg[2].trim(), alias = agg[3] || c;
+                  if (fn === "COUNT") outObj[alias] = gRows.length;
+                  else {
+                    const sum = gRows.reduce((acc, x) => acc + (Number(x[fld]) || 0), 0);
+                    outObj[alias] = fn === "AVG" ? +(sum / gRows.length).toFixed(2) : +sum.toFixed(2);
+                  }
+                } else {
+                  const aliasM = /^(\w+)(?:\s+AS\s+(\w+))?$/i.exec(c);
+                  outObj[aliasM ? (aliasM[2] || aliasM[1]) : c] = k;
+                }
+              });
+              resultRows.push(outObj);
+            });
+          } else {
+            const cols = selectPart.trim() === "*"
+              ? ["dcNumber", "dcDate", "customerName", "partNumber", "qty", "taxableAmount", "totalTax", "grandTotal"]
+              : selectPart.split(",").map(s => s.trim());
+            resultRows = rows.map(r => {
+              const o = {};
+              cols.forEach(c => { o[c] = r[c] ?? ""; });
+              return o;
+            });
+          }
+
+          if (orderPart) {
+            const [oCol, oDir] = orderPart.trim().split(/\s+/);
+            const dir = (oDir || "ASC").toUpperCase() === "DESC" ? -1 : 1;
+            resultRows.sort((a, b) => {
+              const va = a[oCol], vb = b[oCol];
+              if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+              return String(va ?? "").localeCompare(String(vb ?? "")) * dir;
+            });
+          }
+          if (limitPart) resultRows = resultRows.slice(0, Number(limitPart));
+
+          if (!resultRows.length) {
+            wrap.innerHTML = `<div style="padding:12px;color:var(--muted);">Query returned 0 rows.</div>`;
+          } else {
+            const headers = Object.keys(resultRows[0]);
+            wrap.innerHTML = `<table class="std-table" style="min-width:500px;"><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+              <tbody>${resultRows.map(r => `<tr>${headers.map(h => `<td>${esc(r[h])}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+          }
+          wrap.style.display = "block";
+          el("sqlStatus").textContent = `Returned ${resultRows.length} row(s).`;
+        } catch (err) {
+          el("sqlStatus").textContent = "SQL Error: " + err.message;
+        }
+      }
+      el("btnRunSql").addEventListener("click", runSqlQuery);
+
+      // ---- EXPORT / IMPORT / CLEAR ----
+      el("btnExportExcel").addEventListener("click", () => {
+        if (!STATE.records.length) return showAlert("No records to export.", "warn");
+        const rows = [["DC Number", "Date", "Customer", "Part No", "Qty", "Taxable", "CGST", "SGST", "IGST", "Grand Total", "Terms", "Transporter", "Vehicle No"]];
+        STATE.records.forEach(r => rows.push([r.dcNumber, r.dcDate, r.customerName, r.partNumber, r.qty, r.taxableAmount, r.cgstAmt, r.sgstAmt, r.igstAmt, r.grandTotal, r.paymentTerms, r.transporter, r.vehicleNo]));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "DC_Records");
+        XLSX.writeFile(wb, "AUTOLIV_DC_Records.xlsx");
+      });
+
+      el("btnExportCsv").addEventListener("click", () => {
+        if (!STATE.records.length) return showAlert("No records to export.", "warn");
+        const rows = [["DC Number", "Date", "Customer", "Part No", "Qty", "Taxable", "Grand Total", "Terms"]];
+        STATE.records.forEach(r => rows.push([r.dcNumber, r.dcDate, r.customerName, r.partNumber, r.qty, r.taxableAmount, r.grandTotal, r.paymentTerms]));
+        const csv = rows.map(r => r.map(v => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+        a.download = "AUTOLIV_DC_Records.csv";
+        a.click();
+      });
+
+      el("btnClearAll").addEventListener("click", () => { el("clearConfirmInput").value = ""; el("btnClearStart").disabled = true; el("clearModal").style.display = "flex"; });
+      el("btnClearCancel").addEventListener("click", () => { el("clearModal").style.display = "none"; });
+      el("clearConfirmInput").addEventListener("input", () => { el("btnClearStart").disabled = el("clearConfirmInput").value.trim().toUpperCase() !== "DELETE ALL"; });
+      el("btnClearStart").addEventListener("click", async () => {
+        el("btnExportExcel").click();
+        if (window.SheetDB.isConfigured()) await window.SheetDB.clearAllDcs();
+        STATE.records = [];
+        el("clearModal").style.display = "none";
+        resetDcForm();
+        renderDashboard();
+        renderRecordsTable();
+        showAlert("Backup downloaded & all records cleared.", "ok");
+      });
+
+      // ---- MODALS: PARTS, CUSTOMERS, SETTINGS & USERS ----
+      el("btnParts").addEventListener("click", () => { renderPartsTable(); el("partsModal").style.display = "flex"; });
+      el("btnClosePartsModal").addEventListener("click", () => { el("partsModal").style.display = "none"; });
+      el("pmSearch").addEventListener("input", renderPartsTable);
+
+      function renderPartsTable() {
+        const q = el("pmSearch").value.trim().toLowerCase();
+        const list = STATE.parts.filter(p => !q || String(p.partNumber).toLowerCase().includes(q) || String(p.description || "").toLowerCase().includes(q));
+        el("pmBody").innerHTML = list.map(p => `
+          <tr>
+            <td><strong>${esc(p.partNumber)}</strong></td>
+            <td>${esc(p.description || "")}</td>
+            <td>${esc(p.uom)}</td>
+            <td class="num">${fmtNum(p.unitPrice)}</td>
+            <td class="num">${p.gstPct}%</td>
+            <td><button type="button" class="btn btn-danger btn-sm pm-del" data-pn="${esc(p.partNumber)}">Del</button></td>
+          </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">No parts added yet.</td></tr>`;
+      }
+
+      el("btnPartSave").addEventListener("click", async () => {
+        const pn = el("pmNo").value.trim().toUpperCase();
+        if (!pn) return;
+        const part = { partNumber: pn, description: el("pmDesc").value.trim(), uom: el("pmUom").value, unitPrice: Number(el("pmPrice").value) || 0, gstPct: Number(el("pmGst").value) || 0 };
+        if (window.SheetDB.isConfigured()) await window.SheetDB.savePart(part);
+        STATE.parts = STATE.parts.filter(p => p.partNumber !== pn).concat([part]);
+        refreshPartsDatalist();
+        renderPartsTable();
+        el("pmNo").value = ""; el("pmDesc").value = "";
+        el("pmMsg").textContent = `Saved part ${pn}.`;
+      });
+
+      el("pmBody").addEventListener("click", async (e) => {
+        const b = e.target.closest(".pm-del");
+        if (!b) return;
+        const pn = b.dataset.pn;
+        if (window.SheetDB.isConfigured()) await window.SheetDB.deletePart(pn);
+        STATE.parts = STATE.parts.filter(p => p.partNumber !== pn);
+        refreshPartsDatalist();
+        renderPartsTable();
+      });
+
+      // Customers Modal
+      el("btnCustomers").addEventListener("click", () => { renderCustModalList(); el("customersModal").style.display = "flex"; });
+      el("btnCloseCustModal").addEventListener("click", () => { el("customersModal").style.display = "none"; });
+      function renderCustModalList() {
+        const list = STATE.settings.customers || [];
+        el("custListBody").innerHTML = list.map((c, idx) => `
+          <tr>
+            <td><strong>${esc(c.name)}</strong></td>
+            <td>${esc(c.address.slice(0, 65))}...</td>
+            <td><button type="button" class="btn btn-danger btn-sm cust-del" data-idx="${idx}">Del</button></td>
+          </tr>`).join("") || `<tr><td colspan="3" style="text-align:center;">No saved customers yet.</td></tr>`;
+      }
+      el("btnSaveCustModal").addEventListener("click", async () => {
+        const name = el("custShortName").value.trim();
+        const address = el("custFullAddr").value.trim();
+        if (!name || !address) return;
+        STATE.settings.customers = (STATE.settings.customers || []).filter(c => c.name.toLowerCase() !== name.toLowerCase()).concat([{ name, address }]);
+        applySettingsToUI();
+        renderCustModalList();
+        el("custShortName").value = ""; el("custFullAddr").value = "";
+        if (window.SheetDB.isConfigured()) await window.SheetDB.saveSettings("general", STATE.settings);
+      });
+      el("custListBody").addEventListener("click", async (e) => {
+        const b = e.target.closest(".cust-del");
+        if (!b) return;
+        STATE.settings.customers.splice(Number(b.dataset.idx), 1);
+        applySettingsToUI();
+        renderCustModalList();
+        if (window.SheetDB.isConfigured()) await window.SheetDB.saveSettings("general", STATE.settings);
+      });
+
+      // Settings & Users Modal
+      el("btnSettings").addEventListener("click", () => {
+        el("setFrom").value = STATE.settings.fromAddr || DEFAULT_FROM;
+        el("setTo").value = STATE.settings.toAddr || DEFAULT_TO;
+        el("userAdminSection").style.display = (STATE.user && STATE.user.role === "admin") ? "block" : "none";
+        renderUsersTable();
+        el("settingsModal").style.display = "flex";
+      });
+      el("btnCloseSettings").addEventListener("click", () => { el("settingsModal").style.display = "none"; });
+      el("btnSetDefaults").addEventListener("click", () => { el("setFrom").value = DEFAULT_FROM; el("setTo").value = DEFAULT_TO; });
+      el("btnLogoRemove").addEventListener("click", () => { STATE.settings.logo = ""; applySettingsToUI(); });
+      el("setLogoFile").addEventListener("change", (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const r = new FileReader();
+        r.onload = () => { STATE.settings.logo = r.result; applySettingsToUI(); el("setMsg").textContent = "Logo loaded. Click Save Settings."; };
+        r.readAsDataURL(f);
+      });
+      el("btnSetSave").addEventListener("click", async () => {
+        STATE.settings.fromAddr = el("setFrom").value.trim();
+        STATE.settings.toAddr = el("setTo").value.trim();
+        applySettingsToUI();
+        if (window.SheetDB.isConfigured()) await window.SheetDB.saveSettings("general", STATE.settings);
+        el("setMsg").textContent = "Settings & default addresses saved to Google Sheet!";
+      });
+
+      function renderUsersTable() {
+        el("usersTableBody").innerHTML = STATE.users.map(u => `
+          <tr>
+            <td><strong>${esc(u.username)}</strong></td>
+            <td>${esc(u.email || "-")}</td>
+            <td>${esc(u.role)}</td>
+            <td>${u.canEdit ? "Yes" : "No"}</td>
+            <td>${u.canDelete ? "Yes" : "No"}</td>
+            <td>${u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now() ? '<span style="color:var(--err);font-weight:700;">Locked</span>' : '<span style="color:var(--ok);">Active</span>'}</td>
+          </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;">Default Admin active (connect Sheet to manage multiple users).</td></tr>`;
+      }
+
+      el("btnSaveUser").addEventListener("click", async () => {
+        const username = el("uNewName").value.trim();
+        if (!username) return;
+        const uObj = {
+          username,
+          password: el("uNewPass").value,
+          email: el("uNewEmail").value.trim(),
+          role: el("uNewRole").value,
+          canEdit: el("uCanEdit").checked,
+          canDelete: el("uCanDelete").checked,
+          unlock: true
+        };
+        if (window.SheetDB.isConfigured()) {
+          await window.SheetDB.saveUser(uObj);
+          await syncWithGoogleSheets(false);
+        }
+        el("uNewName").value = ""; el("uNewPass").value = ""; el("uNewEmail").value = "";
+        showAlert(`User "${username}" saved.`, "ok");
+      });
+
+      // Clock & Auto-resume session
+      setInterval(() => { el("liveClock").textContent = nowDateStr() + " " + new Date().toTimeString().slice(0, 5); }, 1000);
+      el("liveClock").textContent = nowDateStr() + " " + new Date().toTimeString().slice(0, 5);
+
+      try {
+        const savedSess = JSON.parse(sessionStorage.getItem("ALV_SESSION") || "null");
+        if (savedSess && savedSess.username) enterApp(savedSess);
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>
